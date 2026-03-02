@@ -1,0 +1,19 @@
+Este proyecto es una prueba de concepto para evaluar la integración de comunicaciones LoRa con Home Assistant mediante módulos ESP32.
+
+Permite explorar cómo los dispositivos ESP32 con conectividad LoRa pueden enviar datos de sensores o estados a Home Assistant, ampliando el alcance de la domótica a zonas sin cobertura Wifi tradicional.
+
+Conexiones Pines:
+ESP32 --> Lora SX1276/SX1278 433M
+3.3V          VCC
+GND         GND
+GPIO18     SCK
+GPIO19     MISO
+GPIO23     MOSI
+GPIO4       NSS/CS
+GPIO14     RST
+GPIO26     DIO0
+
+La ubicación de los archivos tienen esta dirección:
+/config/esphome/components/lora_receiver/__init__.py
+/config/esphome/components/lora_receiver/lora_receiver.cpp
+/config/esphome/components/lora_receiver/lora_receiver.h

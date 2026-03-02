@@ -1,0 +1,148 @@
+esphome:
+  name: esphome-web-a55ba0
+  friendly_name: Lora 2
+  min_version: 2025.11.0
+  name_add_mac_suffix: false
+
+  libraries:
+    - "LoRa"
+
+  includes:
+  - <SPI.h>
+  - <LoRa.h>
+
+  on_boot:
+    priority: 800
+    then:
+      - lambda: |-
+          ::SPI.begin(18, 19, 23, 4);
+          ::LoRa.setPins(4, 14, 26);
+
+          if (!::LoRa.begin(433E6)) {
+            ESP_LOGE("LoRa", "Error iniciando LoRa!");
+          } else {
+            ::LoRa.setSpreadingFactor(7);
+            ::LoRa.setSignalBandwidth(125E3);
+            ::LoRa.setCodingRate4(5);
+            ::LoRa.enableCrc();
+            ::LoRa.setSyncWord(0x12);
+            ESP_LOGI("LoRa", "LoRa Transmisor iniciado en 433MHz");
+          }
+
+esp32:
+  board: esp32dev
+  variant: esp32
+  framework:
+    type: arduino
+
+logger:
+  level: DEBUG
+
+api:
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+  scan: true
+  id: bus_i2c
+
+sensor:
+  - platform: bmp280_i2c
+    i2c_id: bus_i2c
+    address: 0x76
+    update_interval: 30s
+
+    temperature:
+      name: "BMP280 Temperatura"
+      id: bmp_temp
+      unit_of_measurement: "°C"
+      accuracy_decimals: 1
+      on_value:
+        then:
+          - script.execute: send_lora_data
+
+    pressure:
+      name: "BMP280 Presión"
+      id: bmp_pressure
+      unit_of_measurement: "hPa"
+      accuracy_decimals: 1
+      on_value:
+        then:
+          - script.execute: send_lora_data
+
+  - platform: template
+    name: "BMP280 Altitud"
+    id: bmp_altitude
+    unit_of_measurement: "m"
+    accuracy_decimals: 1
+    update_interval: 30s
+    lambda: |-
+      if (isnan(id(bmp_pressure).state)) return NAN;
+      float pressure = id(bmp_pressure).state;
+      return 44330.0 * (1.0 - pow(pressure / 1013.25, 0.1903));
+
+  - platform: adc
+    pin: GPIO34
+    name: "Voltaje Batería"
+    id: battery_voltage
+    unit_of_measurement: "V"
+    accuracy_decimals: 2
+    attenuation: 12db
+    filters:
+      - multiply: 2.0
+    update_interval: 60s
+    on_value:
+      then:
+        - script.execute: send_lora_data
+
+script:
+  - id: send_lora_data
+    mode: single
+    then:
+      - delay: 100ms
+      - light.turn_on: tx_led
+      - delay: 50ms
+      - lambda: |-
+          char json[256];
+          float temp = id(bmp_temp).state;
+          float press = id(bmp_pressure).state;
+          float volt = id(battery_voltage).state;
+
+          snprintf(json, sizeof(json),
+                   "{\"t\":%.1f,\"p\":%.1f,\"v\":%.2f,\"id\":\"LORA2\"}",
+                   isnan(temp) ? 0.0 : temp,
+                   isnan(press) ? 0.0 : press,
+                   isnan(volt) ? 0.0 : volt);
+
+          ::LoRa.beginPacket();
+          ::LoRa.print(json);
+          ::LoRa.endPacket();
+
+          ESP_LOGI("LoRa_TX", "Enviado: %s", json);
+      - delay: 100ms
+      - light.turn_off: tx_led
+
+button:
+  - platform: template
+    name: "Enviar Datos LoRa Manual"
+    on_press:
+      then:
+        - script.execute: send_lora_data
+
+output:
+  - platform: gpio
+    pin: GPIO2
+    id: led_output
+
+light:
+  - platform: binary
+    name: "LED TX"
+    id: tx_led
+    output: led_output

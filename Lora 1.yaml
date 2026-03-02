@@ -1,0 +1,88 @@
+esphome:
+  name: esphome-web-1307d0
+  friendly_name: Lora 1
+  min_version: 2025.11.0
+  name_add_mac_suffix: false
+
+esp32:
+  board: esp32dev
+  variant: esp32
+  framework:
+    # type: esp-idf
+    type: arduino
+
+logger:
+  level: DEBUG
+
+api:
+  services:
+    - service: send_lora_message
+      variables:
+        message: string
+      then:
+        - lora_receiver.send_message:
+            message: !lambda 'return message;'
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+# Sensores dummy para forzar carga de componentes
+sensor:
+  - platform: template
+    name: "Dummy"
+    id: dummy_sensor
+    update_interval: never
+    internal: true
+
+# CORREGIDO: text_sensor vacío correcto
+text_sensor: []
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+spi:
+  clk_pin: GPIO18
+  miso_pin: GPIO19
+  mosi_pin: GPIO23
+
+lora_receiver:
+  id: lora_device
+  cs_pin: GPIO4
+  reset_pin: GPIO14
+  dio0_pin: GPIO26
+  frequency: 433000000
+  
+  rssi_sensor:
+    name: "LoRa RSSI"
+    unit_of_measurement: "dBm"
+    device_class: signal_strength
+  snr_sensor:
+    name: "LoRa SNR"
+    unit_of_measurement: "dB"
+  packet_count_sensor:
+    name: "LoRa Paquetes Recibidos"
+    state_class: total_increasing
+  message_text_sensor:
+    name: "LoRa Mensaje Recibido"
+  temp_sensor:
+    name: "LORA2 Temperatura"
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+  press_sensor:
+    name: "LORA2 Presión"
+    unit_of_measurement: "hPa"
+    accuracy_decimals: 1
+
+button:
+  - platform: template
+    name: "LoRa Reset Contador"
+    on_press:
+      then:
+        - lora_receiver.reset_counter:
+            id: lora_device
